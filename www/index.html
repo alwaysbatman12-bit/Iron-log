@@ -583,12 +583,33 @@ function ensureToday(){
   if(!db.workouts[k]) db.workouts[k] = {entries:[]};
   return db.workouts[k];
 }
+/* ---------------- Native session timer notification bridge ---------------- */
+function nativeTimerAvailable(){
+  return !!(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SessionTimer);
+}
+function nativeTimerStart(elapsedMs){
+  if(!nativeTimerAvailable()) return;
+  window.Capacitor.Plugins.SessionTimer.start({elapsedMs: elapsedMs||0, label:'Iron Log Session'}).catch(()=>{});
+}
+function nativeTimerResume(elapsedMs){
+  if(!nativeTimerAvailable()) return;
+  window.Capacitor.Plugins.SessionTimer.resume({elapsedMs: elapsedMs||0, label:'Iron Log Session'}).catch(()=>{});
+}
+function nativeTimerPause(elapsedMs){
+  if(!nativeTimerAvailable()) return;
+  window.Capacitor.Plugins.SessionTimer.pause({elapsedMs: elapsedMs||0}).catch(()=>{});
+}
+function nativeTimerStop(){
+  if(!nativeTimerAvailable()) return;
+  window.Capacitor.Plugins.SessionTimer.stop({}).catch(()=>{});
+}
 function touchWorkoutStart(w){
   if(!w.startedAt){
     w.startedAt = Date.now();
     w.sessionRunning = true;
     w.sessionElapsed = 0;
     w.sessionResumedAt = Date.now();
+    nativeTimerStart(0);
   }
 }
 function getSessionElapsedMs(w){
@@ -604,9 +625,11 @@ function toggleSessionTimer(){
     w.sessionElapsed = getSessionElapsedMs(w);
     w.sessionRunning = false;
     w.sessionResumedAt = null;
+    nativeTimerPause(w.sessionElapsed);
   } else {
     w.sessionRunning = true;
     w.sessionResumedAt = Date.now();
+    nativeTimerResume(w.sessionElapsed || 0);
   }
   save();
   updateSessionTimerDisplay();
@@ -616,6 +639,11 @@ function resetSessionTimer(){
   if(!w.startedAt) return;
   w.sessionElapsed = 0;
   w.sessionResumedAt = w.sessionRunning ? Date.now() : null;
+  if(w.sessionRunning){
+    nativeTimerStart(0);
+  } else {
+    nativeTimerPause(0);
+  }
   save();
   updateSessionTimerDisplay();
   toast('Session timer reset');
@@ -1028,6 +1056,7 @@ function endSession(){
     w.sessionResumedAt = null;
   }
   w.ended = true;
+  nativeTimerStop();
   save();
   const totalSets = w.entries.reduce((a,e)=>a+e.sets.length,0);
   const elapsedStr = fmtElapsed(getSessionElapsedMs(w)/1000);
