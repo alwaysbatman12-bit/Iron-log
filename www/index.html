@@ -1,0 +1,1656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Iron Log</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#101215">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#101215;
+    --surface:#1B1E23;
+    --surface-2:#23272E;
+    --border:#2E333B;
+    --text:#EDEDE7;
+    --text-dim:#8B909A;
+    --text-faint:#5B6069;
+    --accent:#3FA66C;
+    --accent-soft:rgba(63,166,108,0.14);
+    --accent-2:#6FA8D6;
+    --danger:#E5533D;
+    --danger-soft:rgba(229,83,61,0.14);
+    --easy:#5FBF7A;
+    --medium:#E0B23C;
+    --hard:#E5533D;
+    --radius:14px;
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-top: env(safe-area-inset-top, 0px);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color: transparent;}
+  html,body{
+    margin:0; padding:0; height:100%;
+    background:var(--bg); color:var(--text);
+    font-family:'Inter',sans-serif;
+    overscroll-behavior-y: none;
+  }
+  body{
+    display:flex; flex-direction:column;
+    max-width:520px; margin:0 auto;
+    min-height:100vh;
+  }
+  h1,h2,h3{font-family:'Oswald',sans-serif; font-weight:600; letter-spacing:0.02em; margin:0;}
+  .mono{font-family:'JetBrains Mono',monospace;}
+  ::-webkit-scrollbar{display:none;}
+
+  /* ---- Header ---- */
+  header.top{
+    padding: calc(18px + var(--safe-top)) 20px 14px;
+    display:flex; flex-direction:column; gap:2px;
+    border-bottom:1px solid var(--border);
+    position:sticky; top:0; background:var(--bg); z-index:10;
+  }
+  .top-row{ display:flex; justify-content:space-between; align-items:flex-start; }
+  .eyebrow{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px; letter-spacing:0.14em; text-transform:uppercase;
+    color:var(--accent);
+  }
+  header.top h1{ font-size:26px; text-transform:uppercase; }
+  .date-line{ color:var(--text-dim); font-size:13px; margin-top:2px;}
+  .session-timer{ font-family:'JetBrains Mono',monospace; font-size:13px; color:var(--accent); margin-top:5px; display:none; align-items:center; gap:8px; flex-wrap:wrap; }
+  .session-timer.paused{ color:var(--text-dim); }
+  .session-timer-btn{
+    background:var(--surface-2); border:1px solid var(--border); color:var(--accent);
+    border-radius:6px; padding:2px 9px; font-size:11px; font-family:'JetBrains Mono',monospace; cursor:pointer;
+  }
+  .session-timer-btn.end-btn{ background:var(--danger-soft); color:var(--hard); border-color:var(--hard); font-weight:700; }
+  .pill-row{ display:flex; flex-wrap:wrap; gap:6px; margin-top:9px; }
+  .cat-pill{
+    font-size:10.5px; padding:4px 10px; border-radius:12px;
+    background:var(--accent-soft); border:1px solid var(--accent); color:var(--accent);
+    font-family:'JetBrains Mono',monospace; text-transform:uppercase; letter-spacing:0.04em;
+  }
+  .cat-badge{
+    display:inline-block; font-size:10px; padding:2px 8px; border-radius:10px; margin-top:4px;
+    background:var(--surface-2); border:1px solid var(--border); color:var(--text-dim);
+    font-family:'JetBrains Mono',monospace; text-transform:uppercase; letter-spacing:0.04em;
+  }
+  .cat-group-header{
+    font-size:11px; color:var(--text-faint); text-transform:uppercase; letter-spacing:0.08em;
+    margin:16px 4px 6px; font-family:'JetBrains Mono',monospace;
+  }
+  .cat-group-header:first-child{ margin-top:0; }
+  .cat-filter-row{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px; }
+  .cat-filter-chip{
+    background:var(--surface-2); border:1px solid var(--border); color:var(--text-dim);
+    border-radius:14px; padding:6px 12px; font-size:12px; font-family:'Inter',sans-serif; cursor:pointer;
+  }
+  .cat-filter-chip.active{ background:var(--accent-soft); border-color:var(--accent); color:var(--accent); }
+  select.cat-select{
+    width:100%; background:var(--surface-2); border:1px solid var(--border); color:var(--text);
+    border-radius:10px; padding:12px 14px; font-size:15px; margin-bottom:10px; font-family:'Inter',sans-serif;
+    appearance:none; -webkit-appearance:none;
+  }
+  select.cat-select:focus{ outline:none; border-color:var(--accent); }
+  .gear-btn{
+    background:var(--surface-2); border:1px solid var(--border); color:var(--text-dim);
+    width:36px; height:36px; border-radius:50%; font-size:16px; margin-top:2px; flex-shrink:0;
+    cursor:pointer;
+  }
+
+  /* ---- Main scroll area ---- */
+  main{ flex:1; overflow-y:auto; padding: 16px 16px calc(200px + var(--safe-bottom)); }
+  .view{ display:none; }
+  .view.active{ display:block; animation: fade .18s ease; }
+  @keyframes fade{ from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:translateY(0);} }
+
+  /* ---- Empty state ---- */
+  .empty{
+    text-align:center; padding: 60px 20px; color:var(--text-dim);
+  }
+  .empty .plate-stack{ margin:0 auto 18px; }
+  .empty p{ font-size:14px; line-height:1.5; margin:6px 0 0;}
+  .empty .empty-title{ font-family:'Oswald',sans-serif; font-size:18px; color:var(--text); text-transform:uppercase; letter-spacing:0.03em;}
+
+  /* ---- Plate stack signature element ---- */
+  .plate-stack{ display:flex; align-items:flex-end; justify-content:center; height:46px; gap:3px; }
+  .plate-stack .plate{
+    background:var(--accent); border-radius:3px; opacity:0.9;
+  }
+
+  /* ---- Exercise card ---- */
+  .ex-card{
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:var(--radius); margin-bottom:14px; overflow:hidden;
+  }
+  .ex-card-head{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 16px 10px;
+  }
+  .ex-card-head h3{ font-size:17px; text-transform:uppercase; }
+  .ex-pb{ font-size:11px; color:var(--accent); font-family:'JetBrains Mono',monospace; letter-spacing:0.03em;}
+  .ex-remove{
+    background:none; border:none; color:var(--text-faint); font-size:18px; padding:4px 8px; cursor:pointer;
+  }
+
+  .set-row{
+    display:grid; grid-template-columns: 22px 32px 1fr 1fr 32px 22px;
+    gap:5px; align-items:center;
+    padding:8px 12px;
+  }
+  .set-row.head{ color:var(--text-faint); font-size:9.5px; letter-spacing:0.08em; text-transform:uppercase; padding-bottom:2px; padding-top:0;}
+  .set-num{
+    width:22px; height:22px; border-radius:50%;
+    background:var(--surface-2); color:var(--text-dim);
+    display:flex; align-items:center; justify-content:center;
+    font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:600;
+  }
+  .equip-toggle{
+    background:var(--surface-2); border:1px solid var(--border); color:var(--text-dim);
+    border-radius:8px; padding:8px 2px; font-family:'JetBrains Mono',monospace; font-size:10px;
+    font-weight:600; cursor:pointer; text-align:center; letter-spacing:0.02em;
+  }
+  .equip-toggle.dumbbell{ background:var(--accent-soft); border-color:var(--accent); color:var(--accent); }
+  .equip-toggle.cable{ background:rgba(111,168,214,0.14); border-color:var(--accent-2); color:var(--accent-2); }
+  .intensity-toggle{
+    border:none; border-radius:8px; padding:8px 2px; width:100%;
+    font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:700;
+    cursor:pointer; text-align:center; color:#161311;
+  }
+  .intensity-toggle.easy{ background:var(--easy); }
+  .intensity-toggle.medium{ background:var(--medium); }
+  .intensity-toggle.hard{ background:var(--hard); color:#241412; }
+  .set-row input{
+    background:var(--surface-2); border:1px solid var(--border); color:var(--text);
+    border-radius:8px; padding:9px 10px; font-family:'JetBrains Mono',monospace;
+    font-size:15px; width:100%; text-align:center;
+  }
+  .set-row input:focus{ outline:none; border-color:var(--accent); }
+  .set-del{ background:none; border:none; color:var(--text-faint); font-size:16px; cursor:pointer; }
+
+  .add-set-btn{
+    display:flex; align-items:center; gap:6px; justify-content:center;
+    width:calc(100% - 32px); margin:8px 16px 16px;
+    background:var(--surface-2); border:1px dashed var(--border); color:var(--text-dim);
+    border-radius:10px; padding:10px; font-size:13px; font-family:'Inter',sans-serif;
+    cursor:pointer;
+  }
+  .add-set-btn:active{ background:var(--accent-soft); border-color:var(--accent); color:var(--accent); }
+
+  .ex-actions{ display:flex; gap:8px; margin:8px 16px 16px; }
+  .rest-btn{
+    display:flex; align-items:center; gap:6px; justify-content:center;
+    background:var(--accent-soft); border:1px solid var(--accent); color:var(--accent);
+    border-radius:10px; padding:10px; font-size:13px; font-family:'Inter',sans-serif; cursor:pointer;
+    white-space:nowrap;
+  }
+  .rest-btn:active{ opacity:0.75; }
+
+  /* ---- FAB ---- */
+  .fab{
+    position:fixed; left:50%; transform:translateX(-50%);
+    bottom: 84px;
+    background:var(--accent); color:#161311; border:none;
+    font-family:'Oswald',sans-serif; font-weight:600; letter-spacing:0.03em;
+    font-size:14px; text-transform:uppercase;
+    padding:14px 26px; border-radius:30px;
+    display:flex; align-items:center; gap:8px;
+    box-shadow: 0 8px 20px rgba(63,166,108,0.28);
+    max-width:488px; width:calc(100% - 32px); justify-content:center;
+    z-index:20; cursor:pointer;
+    transition: bottom .2s ease;
+  }
+  .fab:active{ transform:translateX(-50%) scale(0.97); }
+
+  /* ---- Bottom fixed wrapper (rest bar + nav) ---- */
+  #bottom-fixed{
+    position:fixed; left:0; right:0; bottom:0;
+    max-width:520px; margin:0 auto; z-index:15;
+  }
+
+  /* ---- Rest timer bar ---- */
+  .rest-bar{
+    position:relative; background:var(--surface-2); border-top:1px solid var(--border);
+    padding:12px 16px; display:none; overflow:hidden;
+  }
+  .rest-bar.show{ display:block; }
+  .rest-fill{
+    position:absolute; left:0; top:0; bottom:0; width:0%;
+    background:var(--accent-soft); transition:width 1s linear; z-index:0;
+  }
+  .rest-content{ position:relative; z-index:1; display:flex; align-items:center; justify-content:space-between; }
+  .rest-info{ display:flex; flex-direction:column; }
+  .rest-label{ font-size:11px; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.06em; }
+  .rest-time{ font-size:22px; font-weight:600; color:var(--accent); }
+  .rest-controls{ display:flex; gap:6px; }
+  .rest-controls button{
+    background:var(--surface); border:1px solid var(--border); color:var(--text);
+    border-radius:8px; padding:8px 10px; font-size:12px; font-family:'JetBrains Mono',monospace; cursor:pointer;
+  }
+  .rest-controls button:last-child{ color:var(--danger); border-color:var(--danger); }
+
+  /* ---- Bottom nav ---- */
+  nav.tabs{
+    background:var(--surface); border-top:1px solid var(--border);
+    display:flex;
+    padding-bottom: var(--safe-bottom);
+  }
+  nav.tabs button{
+    flex:1; background:none; border:none; color:var(--text-faint);
+    padding:12px 4px 10px; font-family:'Inter',sans-serif; font-size:10.5px;
+    display:flex; flex-direction:column; align-items:center; gap:4px;
+    cursor:pointer; letter-spacing:0.02em;
+  }
+  nav.tabs button svg{ width:20px; height:20px; }
+  nav.tabs button.active{ color:var(--accent); }
+  nav.tabs button.active svg{ stroke:var(--accent); }
+
+  /* ---- History ---- */
+  .day-card{
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    padding:14px 16px; margin-bottom:12px;
+  }
+  .day-card[data-clickable="1"]{ cursor:pointer; }
+  .day-card-top{ display:flex; justify-content:space-between; align-items:baseline;}
+  .day-card-top .d{ font-family:'Oswald',sans-serif; font-size:16px; text-transform:uppercase;}
+  .day-card-top .n{ font-size:12px; color:var(--text-dim); font-family:'JetBrains Mono',monospace;}
+  .day-card .summary{ color:var(--text-dim); font-size:13px; margin-top:6px; line-height:1.5;}
+  .day-detail{ margin-top:10px; padding-top:10px; border-top:1px solid var(--border); display:none;}
+  .day-detail.open{ display:block; }
+  .history-ex-block{ margin-bottom:14px; }
+  .history-ex-block:last-of-type{ margin-bottom:0; }
+  .history-ex-name{
+    font-family:'Oswald',sans-serif; font-size:14px; text-transform:uppercase; color:var(--text);
+    display:flex; align-items:center; gap:8px; margin-bottom:4px;
+  }
+  .history-set-line{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:6px 2px; font-size:12.5px; color:var(--text-dim);
+    border-bottom:1px solid var(--border);
+  }
+  .history-set-line:last-child{ border-bottom:none; }
+  .history-set-line .set-idx{ width:44px; color:var(--text-faint); font-family:'JetBrains Mono',monospace; font-size:11px; }
+  .history-set-line .set-weight{ flex:1; text-align:left; font-family:'JetBrains Mono',monospace; color:var(--text); font-size:13px; }
+  .history-set-line .set-equip{ width:34px; text-align:center; font-family:'JetBrains Mono',monospace; font-size:10.5px; color:var(--text-faint); }
+  .history-set-line .set-intensity{ width:56px; text-align:right; font-weight:600; font-size:11.5px; }
+  .del-day{ margin-top:10px; background:none; border:1px solid var(--danger); color:var(--danger); font-size:12px; padding:7px 12px; border-radius:8px;}
+
+  /* ---- Exercises library ---- */
+  .lib-row{
+    display:flex; justify-content:space-between; align-items:center;
+    background:var(--surface); border:1px solid var(--border); border-radius:12px;
+    padding:13px 16px; margin-bottom:10px;
+  }
+  .lib-row .name{ font-family:'Oswald',sans-serif; font-size:15px; text-transform:uppercase; cursor:pointer; }
+  .lib-row .best{ font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--accent); margin-top:3px;}
+  .lib-row button{ background:none; border:none; color:var(--text-faint); font-size:18px;}
+  .lib-row-actions{ display:flex; align-items:center; gap:10px; }
+  .reorder-col{ display:flex; flex-direction:column; gap:2px; }
+  .reorder-btn{
+    background:var(--surface-2); border:1px solid var(--border); color:var(--text-dim);
+    font-size:10px; padding:2px 6px; cursor:pointer; line-height:1; border-radius:5px;
+  }
+  .reorder-btn:disabled{ opacity:0.25; cursor:default; }
+  .reorder-btn:not(:disabled):active{ color:var(--accent); border-color:var(--accent); }
+
+  /* ---- Routine cards ---- */
+  .routine-actions{ display:flex; gap:8px; margin-top:12px; }
+
+  /* ---- Standalone timer tab ---- */
+  .timer-display{
+    font-family:'JetBrains Mono',monospace; font-size:58px; font-weight:700;
+    color:var(--accent); text-align:center; letter-spacing:0.02em; padding: 22px 0 14px;
+  }
+  .timer-presets{ display:flex; gap:8px; margin-bottom:14px; }
+  .timer-presets button{
+    flex:1; background:var(--surface); border:1px solid var(--border); color:var(--text-dim);
+    border-radius:10px; padding:10px 4px; font-size:12px; font-family:'JetBrains Mono',monospace; cursor:pointer;
+  }
+  .timer-presets button.active{ background:var(--accent-soft); border-color:var(--accent); color:var(--accent); }
+  .timer-custom-row{ display:flex; gap:8px; margin-bottom:20px; }
+  .timer-custom-row input{
+    flex:1; background:var(--surface-2); border:1px solid var(--border); color:var(--text);
+    border-radius:10px; padding:12px; font-family:'JetBrains Mono',monospace; text-align:center; font-size:15px;
+  }
+  .timer-custom-row input:focus{ outline:none; border-color:var(--accent); }
+  .timer-controls{ display:flex; gap:10px; }
+
+  /* ---- Modal ---- */
+  .modal-back{
+    position:fixed; inset:0; background:rgba(8,9,11,0.72);
+    display:none; align-items:flex-end; justify-content:center; z-index:50;
+  }
+  .modal-back.open{ display:flex; }
+  .modal{
+    background:var(--surface); width:100%; max-width:520px;
+    border-radius:20px 20px 0 0; padding:20px 20px calc(20px + var(--safe-bottom));
+    max-height:80vh; overflow-y:auto;
+    animation: slideup .2s ease;
+  }
+  @keyframes slideup{ from{ transform:translateY(30px); opacity:0;} to{transform:translateY(0); opacity:1;} }
+  .modal h2{ font-size:18px; text-transform:uppercase; margin-bottom:14px;}
+  .modal input[type=text]{
+    width:100%; background:var(--surface-2); border:1px solid var(--border); color:var(--text);
+    border-radius:10px; padding:12px 14px; font-size:15px; margin-bottom:10px; font-family:'Inter',sans-serif;
+  }
+  .modal input:focus{ outline:none; border-color:var(--accent);}
+  .pick-row{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:13px 4px; border-bottom:1px solid var(--border); font-size:15px;
+  }
+  .pick-row:last-child{ border-bottom:none; }
+  .pick-row button{
+    background:var(--accent-soft); color:var(--accent); border:none; border-radius:8px;
+    padding:6px 14px; font-size:13px; font-family:'Inter',sans-serif; font-weight:600;
+  }
+  .pick-row input[type=checkbox]{ width:20px; height:20px; accent-color:var(--accent); }
+  .ex-toggle-btn{
+    width:32px; height:32px; border-radius:50%; border:1px solid var(--border); background:var(--surface-2);
+    font-size:15px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center;
+    color:var(--text-faint); flex-shrink:0;
+  }
+  .ex-toggle-btn.added{ background:var(--accent-soft); border-color:var(--accent); color:var(--accent); }
+  .pick-delete-btn{ background:none; border:none; color:var(--text-faint); font-size:16px; cursor:pointer; padding:4px 4px; flex-shrink:0; }
+  .modal-actions{ display:flex; gap:10px; margin-top:6px;}
+  .btn{
+    flex:1; border:none; border-radius:10px; padding:13px; font-family:'Oswald',sans-serif;
+    font-size:14px; text-transform:uppercase; letter-spacing:0.03em; cursor:pointer;
+  }
+  .btn.primary{ background:var(--accent); color:#161311;}
+  .btn.danger{ background:var(--hard); color:#fff; }
+  .btn.ghost{ background:var(--surface-2); color:var(--text-dim);}
+  .btn.danger-outline{ background:none; border:1px solid var(--danger); color:var(--danger); }
+
+  .toast{
+    position:fixed; top: calc(14px + var(--safe-top)); left:50%; transform:translateX(-50%);
+    background:var(--surface-2); border:1px solid var(--accent); color:var(--text);
+    padding:10px 18px; border-radius:20px; font-size:13px; z-index:60;
+    opacity:0; pointer-events:none; transition:opacity .2s ease;
+  }
+  .toast.show{ opacity:1; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-row">
+    <div>
+      <div class="eyebrow" id="tab-label">Log</div>
+      <h1 id="header-title">Today's Session</h1>
+    </div>
+    <button class="gear-btn" onclick="openSettings()">&#9881;</button>
+  </div>
+  <div class="date-line" id="header-sub"></div>
+  <div class="session-timer" id="session-timer"></div>
+  <div class="session-cats pill-row" id="session-cats" style="display:none;"></div>
+</header>
+
+<main>
+  <section class="view active" id="view-log"></section>
+  <section class="view" id="view-history"></section>
+  <section class="view" id="view-routines"></section>
+  <section class="view" id="view-exercises"></section>
+  <section class="view" id="view-timer"></section>
+</main>
+
+<button class="fab" id="fab-add">+ Add Exercise</button>
+
+<div id="bottom-fixed">
+  <div class="rest-bar" id="rest-bar">
+    <div class="rest-fill" id="rest-fill"></div>
+    <div class="rest-content">
+      <div class="rest-info">
+        <div class="rest-label" id="rest-label">Rest</div>
+        <div class="rest-time mono" id="rest-time">1:30</div>
+      </div>
+      <div class="rest-controls">
+        <button onclick="adjustRest(-15)">-15</button>
+        <button id="rest-pause-btn" onclick="toggleRestPause()">&#10073;&#10073;</button>
+        <button onclick="adjustRest(15)">+15</button>
+        <button onclick="stopRest()">&#10005;</button>
+      </div>
+    </div>
+  </div>
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="log">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V5a2 2 0 0 1 2-2h8l6 6v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><path d="M14 3v6h6"/></svg>
+      LOG
+    </button>
+    <button class="tab-btn" data-tab="history">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+      HISTORY
+    </button>
+    <button class="tab-btn" data-tab="routines">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="4" width="12" height="16" rx="2"/><path d="M9 4V2h6v2"/><path d="M9 10h6M9 14h6M9 18h3"/></svg>
+      ROUTINES
+    </button>
+    <button class="tab-btn" data-tab="exercises">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6.5 6.5 17.5 17.5"/><path d="m3 3 3.5 3.5"/><path d="m17.5 17.5 3.5 3.5"/><path d="M9 4 4 9M20 15l-5 5"/></svg>
+      EXERCISES
+    </button>
+    <button class="tab-btn" data-tab="timer">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2"/><path d="M9 2h6M12 2v2"/></svg>
+      TIMER
+    </button>
+  </nav>
+</div>
+
+<div class="modal-back" id="modal-back">
+  <div class="modal" id="modal-body"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------------- Data layer ---------------- */
+const DB_KEY = 'ironlog_v1';
+const CATEGORIES = ['Chest','Back','Shoulders','Biceps','Triceps','Arms','Legs','Core','Other'];
+const CURATED_EXERCISES = [
+  // Chest
+  {name:'Flat Bench Press', category:'Chest'},
+  {name:'Incline Bench Press', category:'Chest'},
+  {name:'Decline Bench Press', category:'Chest'},
+  {name:'Incline Dumbbell Press', category:'Chest'},
+  {name:'Chest Fly (Dumbbell)', category:'Chest'},
+  {name:'Cable Crossover', category:'Chest'},
+  {name:'Pec Deck Machine', category:'Chest'},
+  {name:'Push-Ups', category:'Chest'},
+  {name:'Dips (Chest-focused)', category:'Chest'},
+  // Back
+  {name:'Deadlift', category:'Back'},
+  {name:'Barbell Row', category:'Back'},
+  {name:'Pendlay Row', category:'Back'},
+  {name:'Laying T-Bar Row', category:'Back'},
+  {name:'T-Bar Row', category:'Back'},
+  {name:'Seated Cable Row', category:'Back'},
+  {name:'Close Grip Lat Pulldown', category:'Back'},
+  {name:'Lat Pulldown', category:'Back'},
+  {name:'Pull-Ups', category:'Back'},
+  {name:'Single Arm Row', category:'Back'},
+  {name:'Chin-Ups', category:'Back'},
+  {name:'Single-Arm Dumbbell Row', category:'Back'},
+  // Shoulders
+  {name:'Overhead Press', category:'Shoulders'},
+  {name:'Seated Dumbbell Shoulder Press', category:'Shoulders'},
+  {name:'Face Pull', category:'Shoulders'},
+  {name:'Rear Delt with Dumbbells', category:'Shoulders'},
+  {name:'Rod Raises', category:'Shoulders'},
+  {name:'Arnold Press', category:'Shoulders'},
+  {name:'Lateral Raise', category:'Shoulders'},
+  {name:'Front Raise', category:'Shoulders'},
+  {name:'Rear Delt Fly', category:'Shoulders'},
+  {name:'Upright Row', category:'Shoulders'},
+  {name:'Shrugs', category:'Shoulders'},
+  // Biceps
+  {name:'Barbell Curl', category:'Biceps'},
+  {name:'Dumbbell Curl', category:'Biceps'},
+  {name:'Seated Dumbbell Curl', category:'Biceps'},
+  {name:'Hammer Curl', category:'Biceps'},
+  {name:'Preacher Curl', category:'Biceps'},
+  {name:'Concentration Curl', category:'Biceps'},
+  {name:'Cable Curl', category:'Biceps'},
+  {name:'Incline Dumbbell Curl', category:'Biceps'},
+  // Triceps
+  {name:'Tricep Pushdown Rod (Cable)', category:'Triceps'},
+  {name:'Tricep Pushdown Rod (Rope)', category:'Triceps'},
+  {name:'Skull Crushers', category:'Triceps'},
+  {name:'Overhead Tricep Extension', category:'Triceps'},
+  {name:'Single Hand Tricep Extension', category:'Triceps'},
+  {name:'Close-Grip Bench Press', category:'Triceps'},
+  {name:'Tricep Dips', category:'Triceps'},
+  {name:'Kickbacks', category:'Triceps'},
+  // Legs
+  {name:'Back Squat', category:'Legs'},
+  {name:'Front Squat', category:'Legs'},
+  {name:'Leg Press', category:'Legs'},
+  {name:'Romanian Deadlift', category:'Legs'},
+  {name:'Lunges', category:'Legs'},
+  {name:'Bulgarian Split Squat', category:'Legs'},
+  {name:'Leg Extension', category:'Legs'},
+  {name:'Leg Curl (Hamstring)', category:'Legs'},
+  {name:'Calf Raise', category:'Legs'},
+  {name:'Hip Thrust', category:'Legs'},
+  {name:'Goblet Squat', category:'Legs'},
+  // Core
+  {name:'Plank', category:'Core'},
+  {name:'Hanging Leg Raise', category:'Core'},
+  {name:'Cable Crunch', category:'Core'},
+  {name:'Russian Twist', category:'Core'},
+  {name:'Ab Wheel Rollout', category:'Core'},
+  {name:'Sit-Ups', category:'Core'},
+  {name:'Bicycle Crunch', category:'Core'},
+  // Other
+  {name:'Treadmill Run', category:'Other'},
+  {name:'Rowing Machine', category:'Other'},
+  {name:'Jump Rope', category:'Other'},
+  {name:'Burpees', category:'Other'},
+  {name:"Farmer's Carry", category:'Other'},
+  {name:'Kettlebell Swing', category:'Other'},
+];
+function loadDB(){
+  let db;
+  try{
+    const raw = localStorage.getItem(DB_KEY);
+    if(raw) db = JSON.parse(raw);
+  }catch(e){}
+  if(!db){
+    db = {
+      exercises: CURATED_EXERCISES.map(ce=>({id: uid(), name: ce.name, category: ce.category})),
+      workouts: {},
+      templates: [],
+      settings: { restSeconds: 90 },
+      seedVersion: 2
+    };
+  }
+  db.templates = db.templates || [];
+  db.settings = db.settings || { restSeconds: 90 };
+  db.exercises.forEach(e=>{ if(!e.category) e.category = 'Other'; });
+  if(!db.seedVersion || db.seedVersion < 2){
+    const existingNames = new Set(db.exercises.map(e=>e.name.trim().toLowerCase()));
+    CURATED_EXERCISES.forEach(ce=>{
+      const key = ce.name.trim().toLowerCase();
+      if(!existingNames.has(key)){
+        db.exercises.push({id: uid(), name: ce.name, category: ce.category});
+        existingNames.add(key);
+      }
+    });
+    db.seedVersion = 2;
+  }
+  return db;
+}
+let db = loadDB();
+function save(){ localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+
+function todayKey(){
+  const d = new Date();
+  return d.toISOString().slice(0,10);
+}
+function fmtDate(key){
+  const d = new Date(key+'T00:00:00');
+  return d.toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'});
+}
+function fmtDateShort(key){
+  const d = new Date(key+'T00:00:00');
+  return d.toLocaleDateString(undefined, {month:'short', day:'numeric'});
+}
+function ensureToday(){
+  const k = todayKey();
+  if(!db.workouts[k]) db.workouts[k] = {entries:[]};
+  return db.workouts[k];
+}
+function touchWorkoutStart(w){
+  if(!w.startedAt){
+    w.startedAt = Date.now();
+    w.sessionRunning = true;
+    w.sessionElapsed = 0;
+    w.sessionResumedAt = Date.now();
+  }
+}
+function getSessionElapsedMs(w){
+  if(!w || !w.startedAt) return 0;
+  let ms = w.sessionElapsed || 0;
+  if(w.sessionRunning && w.sessionResumedAt) ms += (Date.now() - w.sessionResumedAt);
+  return ms;
+}
+function toggleSessionTimer(){
+  const w = ensureToday();
+  if(!w.startedAt) return;
+  if(w.sessionRunning){
+    w.sessionElapsed = getSessionElapsedMs(w);
+    w.sessionRunning = false;
+    w.sessionResumedAt = null;
+  } else {
+    w.sessionRunning = true;
+    w.sessionResumedAt = Date.now();
+  }
+  save();
+  updateSessionTimerDisplay();
+}
+function resetSessionTimer(){
+  const w = ensureToday();
+  if(!w.startedAt) return;
+  w.sessionElapsed = 0;
+  w.sessionResumedAt = w.sessionRunning ? Date.now() : null;
+  save();
+  updateSessionTimerDisplay();
+  toast('Session timer reset');
+}
+function fmtElapsed(totalSeconds){
+  totalSeconds = Math.max(0, Math.floor(totalSeconds));
+  const h = Math.floor(totalSeconds/3600);
+  const m = Math.floor((totalSeconds%3600)/60);
+  const s = totalSeconds%60;
+  if(h>0) return h+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+  return m+':'+String(s).padStart(2,'0');
+}
+function exName(id){
+  const e = db.exercises.find(x=>x.id===id);
+  return e ? e.name : 'Unknown';
+}
+function personalBest(exerciseId){
+  let best = {weight:0, reps:0};
+  Object.values(db.workouts).forEach(w=>{
+    w.entries.forEach(en=>{
+      if(en.exerciseId===exerciseId){
+        en.sets.forEach(s=>{
+          if(s.weight && s.weight > best.weight){
+            best = {weight: s.weight, reps: s.reps || 0};
+          }
+        });
+      }
+    });
+  });
+  return best;
+}
+function uid(){ return Math.random().toString(36).slice(2,9); }
+function exCategory(id){
+  const e = db.exercises.find(x=>x.id===id);
+  return e ? (e.category||'Other') : 'Other';
+}
+function groupExercisesByCategory(list){
+  const groups = [];
+  CATEGORIES.forEach(cat=>{
+    const items = list.filter(e=>(e.category||'Other')===cat);
+    if(items.length) groups.push({cat, items});
+  });
+  return groups;
+}
+function sessionCategories(){
+  const w = ensureToday();
+  const set = new Set();
+  w.entries.forEach(e=> set.add(exCategory(e.exerciseId)));
+  return CATEGORIES.filter(c=>set.has(c));
+}
+
+/* ---------------- Toast ---------------- */
+let toastTimer;
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('show'), 1600);
+}
+
+/* ---------------- Plate stack (empty state icon) ---------------- */
+function plateStackSVG(){
+  const widths = [46,36,26,18];
+  let html = `<div class="plate-stack">`;
+  widths.forEach((w,i)=>{
+    html += `<div class="plate" style="width:${w}px; height:${10+i*9}px;"></div>`;
+  });
+  html += `</div>`;
+  return html;
+}
+
+/* ---------------- Rest timer ---------------- */
+let restState = null;
+function positionFab(){
+  const wrapper = document.getElementById('bottom-fixed');
+  const fab = document.getElementById('fab-add');
+  requestAnimationFrame(()=>{
+    fab.style.bottom = (wrapper.offsetHeight + 20) + 'px';
+  });
+}
+function beep(){
+  try{
+    const ctx = new (window.AudioContext||window.webkitAudioContext)();
+    const ping = (freq, delay)=>{
+      setTimeout(()=>{
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sine'; o.frequency.value = freq;
+        g.gain.setValueAtTime(0.0001, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.3, ctx.currentTime+0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime+0.35);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(); o.stop(ctx.currentTime+0.4);
+      }, delay);
+    };
+    ping(880,0); ping(1046,200);
+  }catch(e){}
+}
+function vibrate(){ if(navigator.vibrate) navigator.vibrate([200,80,200]); }
+
+function startRest(seconds, label){
+  if(restState) clearInterval(restState.intervalId);
+  restState = { remaining: seconds, total: seconds, paused:false, label: label || 'Rest' };
+  document.getElementById('rest-bar').classList.add('show');
+  positionFab();
+  updateRestBar();
+  restState.intervalId = setInterval(()=>{
+    if(restState.paused) return;
+    if(restState.remaining<=0){ finishRest(); return; }
+    restState.remaining--;
+    updateRestBar();
+    if(restState.remaining<=0) finishRest();
+  },1000);
+}
+function updateRestBar(){
+  if(!restState) return;
+  const m = Math.floor(restState.remaining/60);
+  const s = restState.remaining%60;
+  document.getElementById('rest-time').textContent = m+':'+String(s).padStart(2,'0');
+  document.getElementById('rest-label').textContent = restState.label;
+  const pct = restState.total>0 ? 100*(1-restState.remaining/restState.total) : 100;
+  document.getElementById('rest-fill').style.width = pct+'%';
+  document.getElementById('rest-pause-btn').innerHTML = restState.paused ? '&#9654;' : '&#10073;&#10073;';
+}
+function toggleRestPause(){
+  if(!restState) return;
+  restState.paused = !restState.paused;
+  updateRestBar();
+}
+function adjustRest(delta){
+  if(!restState) return;
+  restState.remaining = Math.max(0, restState.remaining + delta);
+  if(restState.remaining > restState.total) restState.total = restState.remaining;
+  updateRestBar();
+}
+function finishRest(){
+  if(restState) clearInterval(restState.intervalId);
+  beep(); vibrate();
+  toast('Rest complete');
+  document.getElementById('rest-bar').classList.remove('show');
+  positionFab();
+  restState = null;
+}
+function stopRest(){
+  if(restState){ clearInterval(restState.intervalId); restState = null; }
+  document.getElementById('rest-bar').classList.remove('show');
+  positionFab();
+}
+
+/* ---------------- Settings ---------------- */
+function openSettings(){
+  const modal = document.getElementById('modal-body');
+  modal.innerHTML = `
+    <h2>Settings</h2>
+    <div style="font-size:12px; color:var(--text-dim); margin-bottom:8px; text-transform:uppercase; letter-spacing:0.05em;">Default rest timer</div>
+    <div style="display:flex; gap:8px; margin-bottom:18px;">
+      ${[60,90,120,180].map(s=>`<button class="btn ${db.settings.restSeconds===s?'primary':'ghost'}" style="padding:10px 4px; font-size:12px;" onclick="setDefaultRest(${s})">${s}s</button>`).join('')}
+    </div>
+    <div class="modal-actions"><button class="btn ghost" onclick="closeModal()">Close</button></div>
+    <div style="text-align:center; color:var(--text-faint); font-size:11px; margin-top:18px; letter-spacing:0.03em;">Created by HK</div>
+  `;
+  document.getElementById('modal-back').classList.add('open');
+}
+function setDefaultRest(s){
+  db.settings.restSeconds = s;
+  save();
+  openSettings();
+}
+
+/* ---------------- Session stopwatch (header) ---------------- */
+function updateSessionTimerDisplay(){
+  const el = document.getElementById('session-timer');
+  if(!el) return;
+  const activeBtn = document.querySelector('.tab-btn.active');
+  const activeTab = activeBtn ? activeBtn.dataset.tab : null;
+  const w = db.workouts[todayKey()];
+  if(activeTab!=='log' || !w || !w.startedAt || w.entries.length===0){
+    el.style.display = 'none';
+    el.innerHTML = '';
+    return;
+  }
+  el.style.display = 'flex';
+  if(w.ended){
+    el.classList.add('paused');
+    el.innerHTML = `<span>Session ended &middot; ${fmtElapsed(getSessionElapsedMs(w)/1000)}</span>`;
+    return;
+  }
+  el.classList.toggle('paused', !w.sessionRunning);
+  const elapsed = getSessionElapsedMs(w) / 1000;
+  el.innerHTML = `
+    <span>Session ${fmtElapsed(elapsed)}</span>
+    <button class="session-timer-btn" onclick="toggleSessionTimer()">${w.sessionRunning ? '&#10073;&#10073;' : '&#9654;'}</button>
+    <button class="session-timer-btn" onclick="resetSessionTimer()">&#8635;</button>
+  `;
+}
+function updateSessionCatsDisplay(){
+  const el = document.getElementById('session-cats');
+  if(!el) return;
+  const activeBtn = document.querySelector('.tab-btn.active');
+  const activeTab = activeBtn ? activeBtn.dataset.tab : null;
+  const cats = sessionCategories();
+  if(activeTab!=='log' || cats.length===0){
+    el.style.display = 'none';
+    el.innerHTML = '';
+    return;
+  }
+  el.style.display = 'flex';
+  el.innerHTML = cats.map(c=>`<span class="cat-pill">${c}</span>`).join('');
+}
+setInterval(updateSessionTimerDisplay, 1000);
+
+/* ---------------- Standalone countdown timer (Timer tab) ---------------- */
+let timerMode = 'countdown';
+let timerState = { total:60, remaining:60, running:false, intervalId:null };
+let stopwatchState = { elapsed:0, running:false, intervalId:null };
+const timerPresets = [30,60,90,180];
+function setTimerMode(mode){
+  timerMode = mode;
+  renderTimer();
+}
+function renderTimer(){
+  const el = document.getElementById('view-timer');
+  const modeToggle = `
+    <div style="display:flex; gap:8px; margin-bottom:6px;">
+      <button class="btn ${timerMode==='countdown'?'primary':'ghost'}" style="flex:1;" onclick="setTimerMode('countdown')">Countdown</button>
+      <button class="btn ${timerMode==='stopwatch'?'primary':'ghost'}" style="flex:1;" onclick="setTimerMode('stopwatch')">Stopwatch</button>
+    </div>
+  `;
+  if(timerMode==='stopwatch'){
+    el.innerHTML = modeToggle + `
+      <div class="timer-display" id="stopwatch-display">${fmtElapsed(stopwatchState.elapsed)}</div>
+      <div class="timer-controls">
+        <button class="btn primary" id="stopwatch-start-btn" onclick="toggleStopwatchStart()">${stopwatchState.running?'Pause':'Start'}</button>
+        <button class="btn ghost" onclick="resetStopwatch()">Reset</button>
+      </div>
+      <p style="color:var(--text-dim); font-size:13px; line-height:1.5; margin-top:22px; text-align:center;">
+        Counts up freely &mdash; use it for cardio, timed circuits, or anything without a fixed duration.
+      </p>
+    `;
+    return;
+  }
+  el.innerHTML = modeToggle + `
+    <div class="timer-display" id="timer-display">${fmtElapsed(timerState.remaining)}</div>
+    <div class="timer-presets" id="timer-presets">
+      ${timerPresets.map(s=>`<button class="${timerState.total===s?'active':''}" onclick="setTimerPreset(${s})">${s<60 ? s+'s' : (s/60)+'m'}</button>`).join('')}
+    </div>
+    <div class="timer-custom-row">
+      <input type="number" inputmode="numeric" id="timer-custom" placeholder="Custom seconds">
+      <button class="btn ghost" style="flex:none; padding:12px 18px;" onclick="setTimerCustom()">Set</button>
+    </div>
+    <div class="timer-controls">
+      <button class="btn primary" id="timer-start-btn" onclick="toggleTimerStart()">${timerState.running?'Pause':'Start'}</button>
+      <button class="btn ghost" onclick="resetTimer()">Reset</button>
+    </div>
+    <p style="color:var(--text-dim); font-size:13px; line-height:1.5; margin-top:22px; text-align:center;">
+      Use this for planks, holds, or any timed exercise.<br>Runs independently from the rest timer.
+    </p>
+  `;
+}
+function updateTimerDisplay(){
+  const el = document.getElementById('timer-display');
+  if(el) el.textContent = fmtElapsed(timerState.remaining);
+}
+function updateTimerStartBtn(){
+  const btn = document.getElementById('timer-start-btn');
+  if(btn) btn.textContent = timerState.running ? 'Pause' : 'Start';
+}
+function setTimerPreset(seconds){
+  clearInterval(timerState.intervalId);
+  timerState = { total: seconds, remaining: seconds, running:false, intervalId:null };
+  renderTimer();
+}
+function setTimerCustom(){
+  const input = document.getElementById('timer-custom');
+  const v = Math.round(Number(input.value));
+  if(!v || v<=0) return;
+  setTimerPreset(v);
+}
+function toggleTimerStart(){
+  if(timerState.running){
+    timerState.running = false;
+    clearInterval(timerState.intervalId);
+    updateTimerStartBtn();
+    return;
+  }
+  if(timerState.remaining<=0) timerState.remaining = timerState.total;
+  timerState.running = true;
+  updateTimerStartBtn();
+  timerState.intervalId = setInterval(()=>{
+    if(timerState.remaining<=0){ finishStandaloneTimer(); return; }
+    timerState.remaining--;
+    updateTimerDisplay();
+    if(timerState.remaining<=0) finishStandaloneTimer();
+  },1000);
+}
+function finishStandaloneTimer(){
+  clearInterval(timerState.intervalId);
+  timerState.running = false;
+  beep(); vibrate();
+  toast('Timer done');
+  updateTimerDisplay();
+  updateTimerStartBtn();
+}
+function resetTimer(){
+  clearInterval(timerState.intervalId);
+  timerState.running = false;
+  timerState.remaining = timerState.total;
+  updateTimerDisplay();
+  updateTimerStartBtn();
+}
+function updateStopwatchDisplay(){
+  const el = document.getElementById('stopwatch-display');
+  if(el) el.textContent = fmtElapsed(stopwatchState.elapsed);
+}
+function updateStopwatchStartBtn(){
+  const btn = document.getElementById('stopwatch-start-btn');
+  if(btn) btn.textContent = stopwatchState.running ? 'Pause' : 'Start';
+}
+function toggleStopwatchStart(){
+  if(stopwatchState.running){
+    stopwatchState.running = false;
+    clearInterval(stopwatchState.intervalId);
+    updateStopwatchStartBtn();
+    return;
+  }
+  stopwatchState.running = true;
+  updateStopwatchStartBtn();
+  stopwatchState.intervalId = setInterval(()=>{
+    stopwatchState.elapsed++;
+    updateStopwatchDisplay();
+  },1000);
+}
+function resetStopwatch(){
+  clearInterval(stopwatchState.intervalId);
+  stopwatchState.running = false;
+  stopwatchState.elapsed = 0;
+  updateStopwatchDisplay();
+  updateStopwatchStartBtn();
+}
+
+/* ---------------- Render: Log view ---------------- */
+function renderLog(){
+  const w = ensureToday();
+  const el = document.getElementById('view-log');
+  if(w.entries.length===0){
+    el.innerHTML = `<div class="empty">
+      ${plateStackSVG()}
+      <div class="empty-title">No sets logged yet</div>
+      <p>Tap "Add Exercise" below, or start<br>a routine from the Routines tab.</p>
+    </div>`;
+    updateSessionCatsDisplay();
+    return;
+  }
+  const cardsHtml = w.entries.map((entry, ei)=>{
+    const pb = personalBest(entry.exerciseId);
+    const cat = exCategory(entry.exerciseId);
+    const rows = entry.sets.map((s, si)=>`
+      <div class="set-row">
+        <div class="set-num">${si+1}</div>
+        <button class="equip-toggle ${s.equipment==='dumbbell'?'dumbbell':(s.equipment==='cable'?'cable':'')}" onclick="toggleSetEquipment(${ei},${si})">${equipLabel(s.equipment)}</button>
+        <input type="number" inputmode="decimal" placeholder="kg" value="${s.weight ?? ''}"
+          onchange="updateSet(${ei},${si},'weight',this.value)">
+        <input type="number" inputmode="numeric" placeholder="reps" value="${s.reps ?? ''}"
+          onchange="updateSet(${ei},${si},'reps',this.value)">
+        <button class="intensity-toggle ${s.intensity||'medium'}" onclick="toggleSetIntensity(${ei},${si})">${intensityLabel(s.intensity).charAt(0)}</button>
+        <button class="set-del" onclick="deleteSet(${ei},${si})">&#10005;</button>
+      </div>
+    `).join('');
+    const nameEsc = exName(entry.exerciseId).replace(/'/g,"\\'");
+    return `
+      <div class="ex-card">
+        <div class="ex-card-head">
+          <div>
+            <h3>${exName(entry.exerciseId)}</h3>
+            <div class="cat-badge">${cat}</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            ${pb.weight>0 ? `<span class="ex-pb">PB ${pb.weight}kg &times; ${pb.reps}</span>` : ''}
+            <div class="reorder-col" style="flex-direction:row; gap:4px;">
+              <button class="reorder-btn" onclick="moveLogEntry(${ei},-1)" ${ei===0?'disabled':''}>&#9650;</button>
+              <button class="reorder-btn" onclick="moveLogEntry(${ei},1)" ${ei===w.entries.length-1?'disabled':''}>&#9660;</button>
+            </div>
+            <button class="ex-remove" onclick="removeExercise(${ei})">&#10005;</button>
+          </div>
+        </div>
+        ${entry.sets.length ? `<div class="set-row head"><div></div><div>Type</div><div>Weight(kg)</div><div>Reps</div><div>RPE</div><div></div></div>` : ''}
+        ${rows}
+        <div class="ex-actions">
+          <button class="add-set-btn" style="margin:0;" onclick="addSet(${ei})">+ Add Set</button>
+          <button class="rest-btn" onclick="startRest(db.settings.restSeconds, '${nameEsc}')">&#9201; Rest ${db.settings.restSeconds}s</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+  const endSessionHtml = w.ended
+    ? `<div style="text-align:center; margin-top:6px;">
+         <div class="cat-pill" style="background:var(--accent-soft); border-color:var(--accent); color:var(--accent); display:inline-block; margin-bottom:12px;">&#10003; Session Complete</div><br>
+         <button class="btn ghost" style="width:auto; padding:10px 22px;" onclick="reopenSession()">Reopen Session</button>
+       </div>`
+    : `<button class="btn danger" style="width:100%; margin-top:4px;" onclick="endSession()">End Session</button>`;
+  const saveAsRoutineHtml = `<button class="add-set-btn" style="width:100%; margin-top:10px;" onclick="openSaveAsRoutineModal()">+ Save as Routine</button>`;
+  el.innerHTML = cardsHtml + endSessionHtml + saveAsRoutineHtml;
+  updateSessionCatsDisplay();
+}
+function endSession(){
+  const w = ensureToday();
+  if(w.sessionRunning){
+    w.sessionElapsed = getSessionElapsedMs(w);
+    w.sessionRunning = false;
+    w.sessionResumedAt = null;
+  }
+  w.ended = true;
+  save();
+  const totalSets = w.entries.reduce((a,e)=>a+e.sets.length,0);
+  const elapsedStr = fmtElapsed(getSessionElapsedMs(w)/1000);
+  toast(`Workout complete \u2014 ${elapsedStr}, ${w.entries.length} exercises, ${totalSets} sets`);
+  updateSessionTimerDisplay();
+  renderLog();
+}
+function reopenSession(){
+  const w = ensureToday();
+  w.ended = false;
+  save();
+  renderLog();
+  toast('Session reopened');
+}
+function openSaveAsRoutineModal(){
+  const w = ensureToday();
+  if(w.entries.length===0){ toast('Add some exercises first'); return; }
+  const modal = document.getElementById('modal-body');
+  modal.innerHTML = `
+    <h2>Save as Routine</h2>
+    <input type="text" id="save-routine-name" placeholder="Routine name (e.g. Push Day)">
+    <div style="font-size:12px; color:var(--text-dim); margin:12px 0 6px; text-transform:uppercase; letter-spacing:0.05em;">Exercises in this session</div>
+    <div>
+      ${w.entries.map(e=>`
+        <div class="pick-row">
+          <span>${exName(e.exerciseId)}</span>
+          <span class="cat-badge" style="margin-top:0;">${exCategory(e.exerciseId)}</span>
+        </div>
+      `).join('')}
+    </div>
+    <div class="modal-actions" style="margin-top:16px;">
+      <button class="btn ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn primary" onclick="saveTodayAsRoutine()">Save Routine</button>
+    </div>
+  `;
+  document.getElementById('modal-back').classList.add('open');
+}
+function saveTodayAsRoutine(){
+  const nameInput = document.getElementById('save-routine-name');
+  const name = nameInput.value.trim();
+  if(!name){ toast('Give the routine a name'); return; }
+  const w = ensureToday();
+  const exerciseIds = w.entries.map(e=>e.exerciseId);
+  db.templates.push({id: uid(), name, exerciseIds});
+  save();
+  closeModal();
+  toast('Routine saved');
+}
+function addSet(ei){
+  const w = ensureToday();
+  const prev = w.entries[ei].sets[w.entries[ei].sets.length-1];
+  w.entries[ei].sets.push({
+    weight: prev?prev.weight:null,
+    reps: prev?prev.reps:null,
+    equipment: prev?prev.equipment:'barbell',
+    intensity: prev?prev.intensity:'medium'
+  });
+  save(); renderLog();
+}
+function toggleSetEquipment(ei,si){
+  const w = ensureToday();
+  const s = w.entries[ei].sets[si];
+  const order = ['barbell','dumbbell','cable'];
+  const idx = order.indexOf(s.equipment || 'barbell');
+  s.equipment = order[(idx+1) % order.length];
+  save(); renderLog();
+}
+function equipLabel(eq){
+  if(eq==='dumbbell') return 'DB';
+  if(eq==='cable') return 'CB';
+  return 'BB';
+}
+function intensityLabel(level){
+  if(level==='easy') return 'Easy';
+  if(level==='hard') return 'Hard';
+  return 'Medium';
+}
+function intensityColor(level){
+  if(level==='easy') return 'var(--easy)';
+  if(level==='hard') return 'var(--hard)';
+  return 'var(--medium)';
+}
+function toggleSetIntensity(ei,si){
+  const w = ensureToday();
+  const s = w.entries[ei].sets[si];
+  const order = ['easy','medium','hard'];
+  const idx = order.indexOf(s.intensity || 'medium');
+  s.intensity = order[(idx+1) % order.length];
+  save(); renderLog();
+}
+function updateSet(ei,si,field,val){
+  const w = ensureToday();
+  w.entries[ei].sets[si][field] = val===''? null : Number(val);
+  save();
+}
+function deleteSet(ei,si){
+  const w = ensureToday();
+  w.entries[ei].sets.splice(si,1);
+  save(); renderLog();
+}
+function removeExercise(ei){
+  const w = ensureToday();
+  w.entries.splice(ei,1);
+  save(); renderLog();
+}
+function moveLogEntry(ei, direction){
+  const w = ensureToday();
+  const newIdx = ei + direction;
+  if(newIdx<0 || newIdx>=w.entries.length) return;
+  const arr = w.entries;
+  const tmp = arr[ei];
+  arr[ei] = arr[newIdx];
+  arr[newIdx] = tmp;
+  save(); renderLog();
+}
+
+/* ---------------- Add exercise modal ---------------- */
+let addExerciseFilterCategory = 'All';
+function setAddExerciseFilter(cat){
+  addExerciseFilterCategory = cat;
+  openAddExercise();
+}
+function openAddExercise(){
+  const modal = document.getElementById('modal-body');
+  const already = new Set(ensureToday().entries.map(e=>e.exerciseId));
+  const filtered = addExerciseFilterCategory==='All'
+    ? db.exercises
+    : db.exercises.filter(e=>(e.category||'Other')===addExerciseFilterCategory);
+  const groups = groupExercisesByCategory(filtered);
+  const showHeaders = addExerciseFilterCategory==='All';
+  modal.innerHTML = `
+    <h2>Add Exercise</h2>
+    <input type="text" id="new-ex-name" placeholder="New exercise name...">
+    <select class="cat-select" id="new-ex-category">
+      ${CATEGORIES.map(c=>`<option value="${c}">${c}</option>`).join('')}
+    </select>
+    <div class="modal-actions" style="margin-bottom:16px;">
+      <button class="btn primary" onclick="createAndAddExercise()">Create & Add</button>
+    </div>
+    <div class="cat-filter-row">
+      <button class="cat-filter-chip ${addExerciseFilterCategory==='All'?'active':''}" onclick="setAddExerciseFilter('All')">All</button>
+      ${CATEGORIES.map(c=>`<button class="cat-filter-chip ${addExerciseFilterCategory===c?'active':''}" onclick="setAddExerciseFilter('${c}')">${c}</button>`).join('')}
+    </div>
+    <div>
+      ${groups.length===0 ? `<p style="color:var(--text-faint); font-size:13px;">No exercises in this category yet.</p>` : ''}
+      ${groups.map(g=>`
+        ${showHeaders ? `<div class="cat-group-header">${g.cat}</div>` : ''}
+        ${g.items.map(e=>`
+          <div class="pick-row">
+            <span>${e.name}</span>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <button class="ex-toggle-btn ${already.has(e.id)?'added':''}" onclick="toggleExerciseInToday('${e.id}')">${already.has(e.id) ? '&#10003;' : '+'}</button>
+              <button class="pick-delete-btn" onclick="deleteExerciseFromPicker('${e.id}')">&#10005;</button>
+            </div>
+          </div>
+        `).join('')}
+      `).join('')}
+    </div>
+  `;
+  document.getElementById('modal-back').classList.add('open');
+}
+function closeModal(){ document.getElementById('modal-back').classList.remove('open'); }
+function toggleExerciseInToday(id){
+  const w = ensureToday();
+  const idx = w.entries.findIndex(e=>e.exerciseId===id);
+  if(idx>=0){
+    w.entries.splice(idx,1);
+  } else {
+    touchWorkoutStart(w);
+    w.entries.push({exerciseId:id, sets:[{weight:null,reps:null,equipment:'barbell',intensity:'medium'}]});
+  }
+  save();
+  renderLog();
+  openAddExercise();
+}
+function deleteExerciseFromPicker(id){
+  db.exercises = db.exercises.filter(e=>e.id!==id);
+  save();
+  renderLog();
+  openAddExercise();
+  toast('Exercise deleted');
+}
+function addExerciseToToday(id){
+  const w = ensureToday();
+  touchWorkoutStart(w);
+  w.entries.push({exerciseId:id, sets:[{weight:null,reps:null,equipment:'barbell',intensity:'medium'}]});
+  save(); renderLog(); closeModal();
+  toast('Exercise added');
+}
+function createAndAddExercise(){
+  const input = document.getElementById('new-ex-name');
+  const name = input.value.trim();
+  if(!name) return;
+  const catSelect = document.getElementById('new-ex-category');
+  const category = catSelect ? catSelect.value : 'Other';
+  const id = uid();
+  db.exercises.push({id, name, category});
+  save();
+  addExerciseToToday(id);
+}
+
+/* ---------------- History view ---------------- */
+function renderHistory(){
+  const el = document.getElementById('view-history');
+  const keys = Object.keys(db.workouts)
+    .filter(k => db.workouts[k].entries.some(e=>e.sets.length>0))
+    .sort((a,b)=> b.localeCompare(a));
+  if(keys.length===0){
+    el.innerHTML = `<div class="empty">${plateStackSVG()}<div class="empty-title">No sessions yet</div><p>Logged workouts will show up here.</p></div>`;
+    return;
+  }
+  el.innerHTML = keys.map(k=>{
+    const w = db.workouts[k];
+    const exCount = w.entries.length;
+    const setCount = w.entries.reduce((a,e)=>a+e.sets.length,0);
+    const names = w.entries.map(e=>exName(e.exerciseId)).join(', ');
+    const catSet = new Set(w.entries.map(e=>exCategory(e.exerciseId)));
+    const cats = CATEGORIES.filter(c=>catSet.has(c));
+    return `
+      <div class="day-card" data-clickable="1" onclick="toggleDay(this)">
+        <div class="day-card-top">
+          <div class="d">${fmtDate(k)}${k===todayKey()?' &middot; Today':''}</div>
+          <div class="n">${exCount} EX / ${setCount} SETS</div>
+        </div>
+        <div class="pill-row" style="margin-top:8px;">${cats.map(c=>`<span class="cat-pill">${c}</span>`).join('')}</div>
+        <div class="summary">${names}</div>
+        <div class="day-detail">
+          ${w.entries.map((e,ei)=>`
+            <div class="history-ex-block">
+              <div class="history-ex-name" style="justify-content:space-between;">
+                <span style="display:flex; align-items:center; gap:8px;">${exName(e.exerciseId)} <span class="cat-badge" style="margin-top:0;">${exCategory(e.exerciseId)}</span></span>
+                <button class="pick-delete-btn" onclick="event.stopPropagation(); deleteHistoryExercise('${k}', ${ei})">&#10005;</button>
+              </div>
+              ${e.sets.map((s,idx)=>`
+                <div class="history-set-line">
+                  <span class="set-idx">SET ${idx+1}</span>
+                  <span class="set-weight">${s.weight??'-'}kg &times; ${s.reps??'-'}</span>
+                  <span class="set-equip">${equipLabel(s.equipment)}</span>
+                  <span class="set-intensity" style="color:${intensityColor(s.intensity)};">${intensityLabel(s.intensity)}</span>
+                </div>
+              `).join('')}
+            </div>
+          `).join('')}
+          <button class="del-day" onclick="event.stopPropagation(); deleteDay('${k}')">Delete Session</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+function toggleDay(card){
+  card.querySelector('.day-detail').classList.toggle('open');
+}
+function deleteDay(k){
+  delete db.workouts[k];
+  save(); renderHistory();
+  toast('Session deleted');
+}
+function deleteHistoryExercise(k, entryIndex){
+  const w = db.workouts[k];
+  if(!w) return;
+  w.entries.splice(entryIndex,1);
+  if(w.entries.length===0){
+    delete db.workouts[k];
+  }
+  save();
+  renderHistory();
+  toast('Exercise removed from session');
+}
+
+/* ---------------- Progress chart ---------------- */
+function computeProgressData(exerciseId){
+  const points = [];
+  Object.keys(db.workouts).sort().forEach(k=>{
+    const w = db.workouts[k];
+    let max = null;
+    w.entries.forEach(e=>{
+      if(e.exerciseId===exerciseId){
+        e.sets.forEach(s=>{ if(s.weight!=null && (max===null || s.weight>max)) max = s.weight; });
+      }
+    });
+    if(max!==null) points.push({date:k, value:max});
+  });
+  return points;
+}
+function renderChartSVG(points){
+  const width=280, height=140, padTop=16, padBottom=28, padLeft=10, padRight=10;
+  const values = points.map(p=>p.value);
+  const min = Math.min(...values), max = Math.max(...values);
+  const range = (max-min) || 1;
+  const innerW = width-padLeft-padRight, innerH = height-padTop-padBottom;
+  const coords = points.map((p,i)=>{
+    const x = padLeft + (points.length===1?0:(i/(points.length-1))*innerW);
+    const y = padTop + innerH - ((p.value-min)/range)*innerH;
+    return {x,y,...p};
+  });
+  const polyPoints = coords.map(c=>c.x.toFixed(1)+','+c.y.toFixed(1)).join(' ');
+  const dots = coords.map(c=>`<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="3.5" fill="var(--accent)"/>`).join('');
+  return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="150" style="display:block;">
+    <polyline points="${polyPoints}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    ${dots}
+    <text x="${padLeft}" y="${height-8}" font-size="10" fill="var(--text-faint)" font-family="JetBrains Mono, monospace">${fmtDateShort(points[0].date)}</text>
+    <text x="${width-padRight}" y="${height-8}" font-size="10" fill="var(--text-faint)" text-anchor="end" font-family="JetBrains Mono, monospace">${fmtDateShort(points[points.length-1].date)}</text>
+    <text x="${padLeft}" y="${padTop+2}" font-size="10" fill="var(--text-dim)" font-family="JetBrains Mono, monospace">${max}kg</text>
+    <text x="${padLeft}" y="${height-padBottom+2}" font-size="10" fill="var(--text-dim)" font-family="JetBrains Mono, monospace">${min}kg</text>
+  </svg>`;
+}
+function openExerciseChart(id){
+  const ex = db.exercises.find(e=>e.id===id);
+  if(!ex) return;
+  const pts = computeProgressData(id);
+  const pb = personalBest(id);
+  const modal = document.getElementById('modal-body');
+  let body;
+  if(pts.length<2){
+    body = `<p style="color:var(--text-dim); font-size:13px; line-height:1.5; margin:0 0 4px;">Log a couple more sessions with this exercise to see your progress trend here.</p>`;
+  } else {
+    body = renderChartSVG(pts);
+  }
+  modal.innerHTML = `
+    <h2>${ex.name}</h2>
+    ${pb.weight>0 ? `<div class="ex-pb" style="font-size:13px; margin-bottom:14px;">Personal Best: ${pb.weight} kg &times; ${pb.reps}</div>` : ''}
+    ${body}
+    <div class="modal-actions" style="margin-top:18px;">
+      <button class="btn ghost" onclick="closeModal()">Close</button>
+    </div>
+  `;
+  document.getElementById('modal-back').classList.add('open');
+}
+
+/* ---------------- Exercises library view ---------------- */
+function renderExercises(){
+  const el = document.getElementById('view-exercises');
+  const groups = groupExercisesByCategory(db.exercises);
+  el.innerHTML = `
+    <button class="add-set-btn" style="width:100%; margin:0 0 14px;" onclick="openNewExerciseOnly()">+ New Exercise</button>
+    ${groups.map(g=>`
+      <div class="cat-group-header">${g.cat}</div>
+      ${g.items.map((e, j)=>{
+        const pb = personalBest(e.id);
+        const isFirst = j===0;
+        const isLast = j===g.items.length-1;
+        return `
+        <div class="lib-row">
+          <div>
+            <div class="name" onclick="openExerciseChart('${e.id}')">${e.name}</div>
+            <div class="best">${pb.weight>0? 'Best '+pb.weight+'kg &times; '+pb.reps+' &middot; tap to view trend' : 'No sets logged yet'}</div>
+          </div>
+          <div class="lib-row-actions">
+            <div class="reorder-col">
+              <button class="reorder-btn" onclick="moveExercise('${e.id}',-1)" ${isFirst?'disabled':''}>&#9650;</button>
+              <button class="reorder-btn" onclick="moveExercise('${e.id}',1)" ${isLast?'disabled':''}>&#9660;</button>
+            </div>
+            <button onclick="deleteExercise('${e.id}')">&#10005;</button>
+          </div>
+        </div>`;
+      }).join('')}
+    `).join('')}
+  `;
+}
+function moveExercise(id, direction){
+  const ex = db.exercises.find(e=>e.id===id);
+  if(!ex) return;
+  const cat = ex.category || 'Other';
+  const idxs = [];
+  db.exercises.forEach((e,i)=>{ if((e.category||'Other')===cat) idxs.push(i); });
+  const curFullIdx = db.exercises.indexOf(ex);
+  const pos = idxs.indexOf(curFullIdx);
+  const swapPos = pos + direction;
+  if(swapPos<0 || swapPos>=idxs.length) return;
+  const i1 = idxs[pos], i2 = idxs[swapPos];
+  const tmp = db.exercises[i1];
+  db.exercises[i1] = db.exercises[i2];
+  db.exercises[i2] = tmp;
+  save(); renderExercises();
+}
+function openNewExerciseOnly(){
+  const modal = document.getElementById('modal-body');
+  modal.innerHTML = `
+    <h2>New Exercise</h2>
+    <input type="text" id="lib-new-name" placeholder="Exercise name...">
+    <select class="cat-select" id="lib-new-category">
+      ${CATEGORIES.map(c=>`<option value="${c}">${c}</option>`).join('')}
+    </select>
+    <div class="modal-actions">
+      <button class="btn ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn primary" onclick="createLibExercise()">Save</button>
+    </div>
+  `;
+  document.getElementById('modal-back').classList.add('open');
+}
+function createLibExercise(){
+  const input = document.getElementById('lib-new-name');
+  const name = input.value.trim();
+  if(!name) return;
+  const catSelect = document.getElementById('lib-new-category');
+  const category = catSelect ? catSelect.value : 'Other';
+  db.exercises.push({id: uid(), name, category});
+  save(); closeModal(); renderExercises();
+  toast('Exercise created');
+}
+function deleteExercise(id){
+  db.exercises = db.exercises.filter(e=>e.id!==id);
+  save(); renderExercises();
+}
+
+/* ---------------- Routines / Templates view ---------------- */
+function renderRoutines(){
+  const el = document.getElementById('view-routines');
+  const addBtn = `<button class="add-set-btn" style="width:100%; margin:0 0 14px;" onclick="openTemplateEditor(null)">+ New Routine</button>`;
+  if(db.templates.length===0){
+    el.innerHTML = addBtn + `<div class="empty">${plateStackSVG()}<div class="empty-title">No routines yet</div><p>Build a routine once, then start it<br>with one tap on workout day.</p></div>`;
+    return;
+  }
+  el.innerHTML = addBtn + db.templates.map(t=>{
+    const names = t.exerciseIds.map(id=>exName(id)).join(', ') || 'No exercises yet';
+    const catSet = new Set(t.exerciseIds.map(id=>exCategory(id)));
+    const cats = CATEGORIES.filter(c=>catSet.has(c));
+    return `
+      <div class="day-card">
+        <div class="day-card-top">
+          <div class="d">${t.name}</div>
+          <div class="n">${t.exerciseIds.length} EX</div>
+        </div>
+        <div class="pill-row" style="margin-top:8px;">${cats.map(c=>`<span class="cat-pill">${c}</span>`).join('')}</div>
+        <div class="summary">${names}</div>
+        <div class="routine-actions">
+          <button class="btn primary" onclick="startTemplate('${t.id}')">Start</button>
+          <button class="btn ghost" onclick="openTemplateEditor('${t.id}')">Edit</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+let tplEditState = { id:null, name:'', selected:[] };
+function openTemplateEditor(id){
+  const tpl = id ? db.templates.find(t=>t.id===id) : null;
+  tplEditState = { id: tpl ? tpl.id : null, name: tpl ? tpl.name : '', selected: tpl ? [...tpl.exerciseIds] : [] };
+  renderTemplateEditorModal();
+}
+let tplExerciseFilterCategory = 'All';
+function setTplExerciseFilter(cat){
+  tplExerciseFilterCategory = cat;
+  renderTemplateEditorModal();
+}
+function renderTemplateEditorModal(){
+  const modal = document.getElementById('modal-body');
+  const selectedSet = new Set(tplEditState.selected);
+  const filtered = tplExerciseFilterCategory==='All'
+    ? db.exercises
+    : db.exercises.filter(e=>(e.category||'Other')===tplExerciseFilterCategory);
+  const groups = groupExercisesByCategory(filtered);
+  const showHeaders = tplExerciseFilterCategory==='All';
+  modal.innerHTML = `
+    <h2>${tplEditState.id ? 'Edit Routine' : 'New Routine'}</h2>
+    <input type="text" id="tpl-name" placeholder="Routine name (e.g. Push Day)" value="${tplEditState.name.replace(/"/g,'&quot;')}" oninput="tplEditState.name=this.value">
+    <div style="font-size:12px; color:var(--text-dim); margin:12px 0 4px; text-transform:uppercase; letter-spacing:0.05em;">Exercises</div>
+    <input type="text" id="tpl-new-ex-name" placeholder="New exercise name...">
+    <select class="cat-select" id="tpl-new-ex-category">
+      ${CATEGORIES.map(c=>`<option value="${c}">${c}</option>`).join('')}
+    </select>
+    <button class="btn primary" style="width:100%; margin-bottom:16px;" onclick="createExerciseFromTemplateEditor()">+ Create Exercise</button>
+    <div class="cat-filter-row">
+      <button class="cat-filter-chip ${tplExerciseFilterCategory==='All'?'active':''}" onclick="setTplExerciseFilter('All')">All</button>
+      ${CATEGORIES.map(c=>`<button class="cat-filter-chip ${tplExerciseFilterCategory===c?'active':''}" onclick="setTplExerciseFilter('${c}')">${c}</button>`).join('')}
+    </div>
+    <div>
+      ${groups.length===0 ? `<p style="color:var(--text-faint); font-size:13px;">No exercises in this category yet.</p>` : ''}
+      ${groups.map(g=>`
+        ${showHeaders ? `<div class="cat-group-header">${g.cat}</div>` : ''}
+        ${g.items.map(e=>`
+          <div class="pick-row">
+            <span>${e.name}</span>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <button class="ex-toggle-btn ${selectedSet.has(e.id)?'added':''}" onclick="toggleTplExercise('${e.id}')">${selectedSet.has(e.id) ? '&#10003;' : '+'}</button>
+              <button class="pick-delete-btn" onclick="deleteExerciseFromTemplateEditor('${e.id}')">&#10005;</button>
+            </div>
+          </div>
+        `).join('')}
+      `).join('')}
+    </div>
+    <div style="font-size:12px; color:var(--text-dim); margin:16px 0 4px; text-transform:uppercase; letter-spacing:0.05em;">Order in Routine</div>
+    ${tplEditState.selected.length===0
+      ? `<p style="color:var(--text-faint); font-size:13px; margin:4px 0 0;">No exercises selected yet.</p>`
+      : tplEditState.selected.map((exId, idx)=>`
+        <div class="pick-row">
+          <span>${exName(exId)}</span>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <div class="reorder-col" style="flex-direction:row; gap:4px;">
+              <button class="reorder-btn" onclick="moveTplExercise(${idx},-1)" ${idx===0?'disabled':''}>&#9650;</button>
+              <button class="reorder-btn" onclick="moveTplExercise(${idx},1)" ${idx===tplEditState.selected.length-1?'disabled':''}>&#9660;</button>
+            </div>
+            <button class="pick-delete-btn" onclick="removeTplExercise(${idx})">&#10005;</button>
+          </div>
+        </div>
+      `).join('')
+    }
+    <div class="modal-actions" style="margin-top:16px;">
+      ${tplEditState.id ? `<button class="btn danger-outline" onclick="deleteTemplate('${tplEditState.id}')">Delete</button>` : ''}
+      <button class="btn primary" onclick="saveTemplate()">Save</button>
+    </div>
+  `;
+  document.getElementById('modal-back').classList.add('open');
+}
+function deleteExerciseFromTemplateEditor(id){
+  db.exercises = db.exercises.filter(e=>e.id!==id);
+  tplEditState.selected = tplEditState.selected.filter(x=>x!==id);
+  save();
+  renderTemplateEditorModal();
+  toast('Exercise deleted');
+}
+function toggleTplExercise(id){
+  if(tplEditState.selected.includes(id)){
+    tplEditState.selected = tplEditState.selected.filter(x=>x!==id);
+  } else {
+    tplEditState.selected.push(id);
+  }
+  renderTemplateEditorModal();
+}
+function createExerciseFromTemplateEditor(){
+  const nameInput = document.getElementById('tpl-new-ex-name');
+  const name = nameInput.value.trim();
+  if(!name) return;
+  const catSelect = document.getElementById('tpl-new-ex-category');
+  const category = catSelect ? catSelect.value : 'Other';
+  const id = uid();
+  db.exercises.push({id, name, category});
+  save();
+  tplEditState.selected.push(id);
+  renderTemplateEditorModal();
+  toast('Exercise created & added');
+}
+function moveTplExercise(idx, direction){
+  const newIdx = idx + direction;
+  if(newIdx<0 || newIdx>=tplEditState.selected.length) return;
+  const arr = tplEditState.selected;
+  const tmp = arr[idx];
+  arr[idx] = arr[newIdx];
+  arr[newIdx] = tmp;
+  renderTemplateEditorModal();
+}
+function removeTplExercise(idx){
+  tplEditState.selected.splice(idx,1);
+  renderTemplateEditorModal();
+}
+function saveTemplate(){
+  const name = tplEditState.name.trim();
+  if(!name){ toast('Give the routine a name'); return; }
+  if(tplEditState.id){
+    const tpl = db.templates.find(t=>t.id===tplEditState.id);
+    tpl.name = name; tpl.exerciseIds = [...tplEditState.selected];
+  } else {
+    db.templates.push({id: uid(), name, exerciseIds: [...tplEditState.selected]});
+  }
+  save(); closeModal(); renderRoutines();
+  toast('Routine saved');
+}
+function deleteTemplate(id){
+  db.templates = db.templates.filter(t=>t.id!==id);
+  save(); closeModal(); renderRoutines();
+  toast('Routine deleted');
+}
+function startTemplate(id){
+  const tpl = db.templates.find(t=>t.id===id);
+  if(!tpl) return;
+  const w = ensureToday();
+  const already = new Set(w.entries.map(e=>e.exerciseId));
+  let added = false;
+  tpl.exerciseIds.forEach(exId=>{
+    if(!already.has(exId)){ w.entries.push({exerciseId:exId, sets:[{weight:null,reps:null,equipment:'barbell',intensity:'medium'}]}); added = true; }
+  });
+  if(added) touchWorkoutStart(w);
+  save();
+  toast('Routine loaded into today\'s log');
+  setTab('log');
+}
+
+/* ---------------- Tabs ---------------- */
+const titles = {
+  log: {label:'Log', title:"Today's Session", sub: ()=>fmtDate(todayKey())},
+  history: {label:'History', title:'Session History', sub: ()=>{
+    const n = Object.values(db.workouts).filter(w=>w.entries.some(e=>e.sets.length>0)).length;
+    return n+' session'+(n===1?'':'s')+' logged';
+  }},
+  routines: {label:'Routines', title:'Routines', sub: ()=> db.templates.length+' saved routine'+(db.templates.length===1?'':'s')},
+  exercises: {label:'Exercises', title:'Exercise Library', sub: ()=> db.exercises.length+' exercises'},
+  timer: {label:'Timer', title:'Timer', sub: ()=> 'For timed holds & planks'}
+};
+function setTab(tab){
+  document.querySelectorAll('.tab-btn').forEach(b=> b.classList.toggle('active', b.dataset.tab===tab));
+  document.querySelectorAll('.view').forEach(v=> v.classList.remove('active'));
+  document.getElementById('view-'+tab).classList.add('active');
+  document.getElementById('fab-add').style.display = tab==='log' ? 'flex' : 'none';
+  const t = titles[tab];
+  document.getElementById('tab-label').textContent = t.label;
+  document.getElementById('header-title').textContent = t.title;
+  document.getElementById('header-sub').textContent = t.sub();
+  if(tab==='log') renderLog();
+  if(tab==='history') renderHistory();
+  if(tab==='routines') renderRoutines();
+  if(tab==='exercises') renderExercises();
+  if(tab==='timer') renderTimer();
+  updateSessionTimerDisplay();
+  updateSessionCatsDisplay();
+  positionFab();
+}
+document.querySelectorAll('.tab-btn').forEach(b=>{
+  b.addEventListener('click', ()=> setTab(b.dataset.tab));
+});
+document.getElementById('fab-add').addEventListener('click', openAddExercise);
+document.getElementById('modal-back').addEventListener('click', (e)=>{
+  if(e.target.id==='modal-back') closeModal();
+});
+window.addEventListener('resize', positionFab);
+
+/* ---------------- Init ---------------- */
+setTab('log');
+positionFab();
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  });
+}
+</script>
+</body>
+</html>

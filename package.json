@@ -1,0 +1,16 @@
+{
+  "name": "iron-log",
+  "version": "1.0.0",
+  "description": "Iron Log - a simple offline workout tracker",
+  "scripts": {
+    "sync": "npx cap sync android",
+    "open": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/core": "^6.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.0.0"
+  }
+}
