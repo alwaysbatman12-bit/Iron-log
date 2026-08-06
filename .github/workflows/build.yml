@@ -29,6 +29,9 @@ jobs:
       - name: Add Android platform
         run: npx cap add android
 
+      - name: Generate app icons from resources/icon.png
+        run: npx capacitor-assets generate --android
+
       - name: Sync web assets into native project
         run: npx cap sync android
 
