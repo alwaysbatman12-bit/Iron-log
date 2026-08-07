@@ -29,6 +29,16 @@ jobs:
       - name: Add Android platform
         run: npx cap add android
 
+      - name: Copy native session-timer plugin files
+        run: |
+          mkdir -p android/app/src/main/java/com/ironlog/app
+          cp native/MainActivity.java android/app/src/main/java/com/ironlog/app/MainActivity.java
+          cp native/SessionTimerPlugin.java android/app/src/main/java/com/ironlog/app/SessionTimerPlugin.java
+          cp native/SessionTimerService.java android/app/src/main/java/com/ironlog/app/SessionTimerService.java
+
+      - name: Patch AndroidManifest.xml for foreground service + notifications
+        run: python3 native/patch_manifest.py android/app/src/main/AndroidManifest.xml
+
       - name: Generate app icons from resources/icon.png
         run: npx capacitor-assets generate --android
 
