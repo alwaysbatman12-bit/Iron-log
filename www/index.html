@@ -31,6 +31,17 @@
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --safe-top: env(safe-area-inset-top, 0px);
   }
+  body.light-theme{
+    --bg:#F5F6F3;
+    --surface:#FFFFFF;
+    --surface-2:#F0F1EE;
+    --border:#DDE0DA;
+    --text:#1A1D18;
+    --text-dim:#5C6058;
+    --text-faint:#9A9E93;
+    --accent:#2E8C56;
+    --accent-soft:rgba(46,140,86,0.12);
+  }
   *{box-sizing:border-box; -webkit-tap-highlight-color: transparent;}
   html,body{
     margin:0; padding:0; height:100%;
@@ -133,6 +144,14 @@
     padding:14px 16px 10px;
   }
   .ex-card-head h3{ font-size:17px; text-transform:uppercase; }
+  .ex-note-preview{
+    font-size:12px; color:var(--text-dim); font-style:italic; padding:0 16px 10px;
+    cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .notes-btn{
+    background:none; border:none; color:var(--text-faint); font-size:11px;
+    padding:0 16px 10px; cursor:pointer; display:block; text-decoration:underline;
+  }
   .ex-pb{ font-size:11px; color:var(--accent); font-family:'JetBrains Mono',monospace; letter-spacing:0.03em;}
   .ex-remove{
     background:none; border:none; color:var(--text-faint); font-size:18px; padding:4px 8px; cursor:pointer;
@@ -543,12 +562,15 @@ function loadDB(){
       exercises: CURATED_EXERCISES.map(ce=>({id: uid(), name: ce.name, category: ce.category})),
       workouts: {},
       templates: [],
-      settings: { restSeconds: 90 },
+      settings: { restSeconds: 90, theme: 'dark' },
+      bodyweight: [],
       seedVersion: 2
     };
   }
   db.templates = db.templates || [];
-  db.settings = db.settings || { restSeconds: 90 };
+  db.settings = db.settings || { restSeconds: 90, theme: 'dark' };
+  db.settings.theme = db.settings.theme || 'dark';
+  db.bodyweight = db.bodyweight || [];
   db.exercises.forEach(e=>{ if(!e.category) e.category = 'Other'; });
   if(!db.seedVersion || db.seedVersion < 2){
     const existingNames = new Set(db.exercises.map(e=>e.name.trim().toLowerCase()));
@@ -802,6 +824,12 @@ function openSettings(){
     <div style="display:flex; gap:8px; margin-bottom:18px;">
       ${[60,90,120,180].map(s=>`<button class="btn ${db.settings.restSeconds===s?'primary':'ghost'}" style="padding:10px 4px; font-size:12px;" onclick="setDefaultRest(${s})">${s}s</button>`).join('')}
     </div>
+    <div style="font-size:12px; color:var(--text-dim); margin-bottom:8px; text-transform:uppercase; letter-spacing:0.05em;">Theme</div>
+    <div style="display:flex; gap:8px; margin-bottom:18px;">
+      <button class="btn ${db.settings.theme==='dark'?'primary':'ghost'}" style="padding:10px 4px; font-size:12px;" onclick="setTheme('dark')">Dark</button>
+      <button class="btn ${db.settings.theme==='light'?'primary':'ghost'}" style="padding:10px 4px; font-size:12px;" onclick="setTheme('light')">Light</button>
+    </div>
+    <button class="add-set-btn" style="width:100%; margin:0 0 18px;" onclick="openBodyWeightModal()">&#9878; Body Weight</button>
     <div class="modal-actions"><button class="btn ghost" onclick="closeModal()">Close</button></div>
     <div style="text-align:center; color:var(--text-faint); font-size:11px; margin-top:18px; letter-spacing:0.03em;">Created by HK</div>
   `;
@@ -809,6 +837,12 @@ function openSettings(){
 }
 function setDefaultRest(s){
   db.settings.restSeconds = s;
+  save();
+  openSettings();
+}
+function setTheme(theme){
+  db.settings.theme = theme;
+  document.body.classList.toggle('light-theme', theme==='light');
   save();
   openSettings();
 }
@@ -1013,6 +1047,11 @@ function renderLog(){
       </div>
     `).join('');
     const nameEsc = exName(entry.exerciseId).replace(/'/g,"\\'");
+    const exObj = db.exercises.find(x=>x.id===entry.exerciseId);
+    const noteText = exObj && exObj.notes ? exObj.notes : '';
+    const notesRow = noteText
+      ? `<div class="ex-note-preview" onclick="openExerciseNotes('${entry.exerciseId}')">&#128221; ${noteText.replace(/</g,'&lt;')}</div>`
+      : `<button class="notes-btn" onclick="openExerciseNotes('${entry.exerciseId}')">+ Add note</button>`;
     return `
       <div class="ex-card">
         <div class="ex-card-head">
@@ -1029,6 +1068,7 @@ function renderLog(){
             <button class="ex-remove" onclick="removeExercise(${ei})">&#10005;</button>
           </div>
         </div>
+        ${notesRow}
         ${entry.sets.length ? `<div class="set-row head"><div></div><div>Type</div><div>Weight(kg)</div><div>Reps</div><div>RPE</div><div></div></div>` : ''}
         ${rows}
         <div class="ex-actions">
@@ -1264,11 +1304,12 @@ function renderHistory(){
   const keys = Object.keys(db.workouts)
     .filter(k => db.workouts[k].entries.some(e=>e.sets.length>0))
     .sort((a,b)=> b.localeCompare(a));
+  const bwBtn = `<button class="add-set-btn" style="width:100%; margin:0 0 14px;" onclick="openBodyWeightModal()">&#9878; Body Weight</button>`;
   if(keys.length===0){
-    el.innerHTML = `<div class="empty">${plateStackSVG()}<div class="empty-title">No sessions yet</div><p>Logged workouts will show up here.</p></div>`;
+    el.innerHTML = bwBtn + `<div class="empty">${plateStackSVG()}<div class="empty-title">No sessions yet</div><p>Logged workouts will show up here.</p></div>`;
     return;
   }
-  el.innerHTML = keys.map(k=>{
+  el.innerHTML = bwBtn + keys.map(k=>{
     const w = db.workouts[k];
     const exCount = w.entries.length;
     const setCount = w.entries.reduce((a,e)=>a+e.sets.length,0);
@@ -1284,12 +1325,16 @@ function renderHistory(){
         <div class="pill-row" style="margin-top:8px;">${cats.map(c=>`<span class="cat-pill">${c}</span>`).join('')}</div>
         <div class="summary">${names}</div>
         <div class="day-detail">
-          ${w.entries.map((e,ei)=>`
+          ${w.entries.map((e,ei)=>{
+            const exObj = db.exercises.find(x=>x.id===e.exerciseId);
+            const noteText = exObj && exObj.notes ? exObj.notes : '';
+            return `
             <div class="history-ex-block">
               <div class="history-ex-name" style="justify-content:space-between;">
                 <span style="display:flex; align-items:center; gap:8px;">${exName(e.exerciseId)} <span class="cat-badge" style="margin-top:0;">${exCategory(e.exerciseId)}</span></span>
                 <button class="pick-delete-btn" onclick="event.stopPropagation(); deleteHistoryExercise('${k}', ${ei})">&#10005;</button>
               </div>
+              ${noteText ? `<div class="ex-note-preview" style="padding:0 0 8px;" onclick="event.stopPropagation(); openExerciseNotes('${e.exerciseId}')">&#128221; ${noteText.replace(/</g,'&lt;')}</div>` : ''}
               ${e.sets.map((s,idx)=>`
                 <div class="history-set-line">
                   <span class="set-idx">SET ${idx+1}</span>
@@ -1299,7 +1344,8 @@ function renderHistory(){
                 </div>
               `).join('')}
             </div>
-          `).join('')}
+          `;
+          }).join('')}
           <button class="del-day" onclick="event.stopPropagation(); deleteDay('${k}')">Delete Session</button>
         </div>
       </div>
@@ -1386,35 +1432,133 @@ function openExerciseChart(id){
   document.getElementById('modal-back').classList.add('open');
 }
 
+/* ---------------- Exercise notes ---------------- */
+function openExerciseNotes(exerciseId){
+  const ex = db.exercises.find(e=>e.id===exerciseId);
+  if(!ex) return;
+  const modal = document.getElementById('modal-body');
+  modal.innerHTML = `
+    <h2>${ex.name} &mdash; Notes</h2>
+    <textarea id="ex-notes-text" placeholder="Form cues, reminders..." style="width:100%; min-height:120px; background:var(--surface-2); border:1px solid var(--border); color:var(--text); border-radius:10px; padding:12px; font-family:'Inter',sans-serif; font-size:14px; resize:vertical;">${(ex.notes||'').replace(/</g,'&lt;')}</textarea>
+    <div class="modal-actions" style="margin-top:14px;">
+      <button class="btn ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn primary" onclick="saveExerciseNotes('${exerciseId}')">Save</button>
+    </div>
+  `;
+  document.getElementById('modal-back').classList.add('open');
+}
+function saveExerciseNotes(exerciseId){
+  const ex = db.exercises.find(e=>e.id===exerciseId);
+  if(!ex) return;
+  ex.notes = document.getElementById('ex-notes-text').value.trim();
+  save();
+  closeModal();
+  renderLog();
+  toast('Note saved');
+}
+
+/* ---------------- Body weight tracker ---------------- */
+function computeBodyweightPoints(){
+  return [...db.bodyweight].sort((a,b)=>a.date.localeCompare(b.date)).map(e=>({date:e.date, value:e.weight}));
+}
+function openBodyWeightModal(){
+  const modal = document.getElementById('modal-body');
+  const points = computeBodyweightPoints();
+  const sortedDesc = [...db.bodyweight].sort((a,b)=>b.date.localeCompare(a.date));
+  modal.innerHTML = `
+    <h2>Body Weight</h2>
+    <div style="display:flex; gap:8px; margin-bottom:12px;">
+      <input type="date" id="bw-date" value="${todayKey()}" style="flex:1; background:var(--surface-2); border:1px solid var(--border); color:var(--text); border-radius:10px; padding:12px; font-family:'JetBrains Mono',monospace; font-size:13px;">
+      <input type="number" inputmode="decimal" id="bw-weight" placeholder="kg" style="flex:1; background:var(--surface-2); border:1px solid var(--border); color:var(--text); border-radius:10px; padding:12px; font-family:'JetBrains Mono',monospace; text-align:center;">
+    </div>
+    <button class="btn primary" style="width:100%; margin-bottom:16px;" onclick="logBodyweight()">Log Weight</button>
+    ${points.length>=2 ? renderChartSVG(points) : points.length===1 ? `<p style="color:var(--text-dim); font-size:13px;">Log one more entry to see your trend.</p>` : ''}
+    ${sortedDesc.length>0 ? `
+      <div style="margin-top:16px;">
+        ${sortedDesc.map(e=>`
+          <div class="pick-row">
+            <span>${fmtDate(e.date)}</span>
+            <span style="display:flex; align-items:center; gap:10px;">
+              <span class="mono" style="color:var(--accent); font-weight:600;">${e.weight}kg</span>
+              <button class="pick-delete-btn" onclick="deleteBodyweightEntry('${e.date}')">&#10005;</button>
+            </span>
+          </div>
+        `).join('')}
+      </div>
+    ` : `<p style="color:var(--text-faint); font-size:13px; margin-top:4px;">No entries yet.</p>`}
+    <div class="modal-actions" style="margin-top:18px;">
+      <button class="btn ghost" onclick="closeModal()">Close</button>
+    </div>
+  `;
+  document.getElementById('modal-back').classList.add('open');
+}
+function logBodyweight(){
+  const dateInput = document.getElementById('bw-date');
+  const weightInput = document.getElementById('bw-weight');
+  const date = dateInput.value || todayKey();
+  const weight = Number(weightInput.value);
+  if(!weight || weight<=0){ toast('Enter a valid weight'); return; }
+  const existingIdx = db.bodyweight.findIndex(e=>e.date===date);
+  if(existingIdx>=0){
+    db.bodyweight[existingIdx].weight = weight;
+  } else {
+    db.bodyweight.push({date, weight});
+  }
+  save();
+  openBodyWeightModal();
+  toast('Weight logged');
+}
+function deleteBodyweightEntry(date){
+  db.bodyweight = db.bodyweight.filter(e=>e.date!==date);
+  save();
+  openBodyWeightModal();
+}
+
 /* ---------------- Exercises library view ---------------- */
+let exercisesSearchQuery = '';
 function renderExercises(){
   const el = document.getElementById('view-exercises');
-  const groups = groupExercisesByCategory(db.exercises);
   el.innerHTML = `
-    <button class="add-set-btn" style="width:100%; margin:0 0 14px;" onclick="openNewExerciseOnly()">+ New Exercise</button>
-    ${groups.map(g=>`
-      <div class="cat-group-header">${g.cat}</div>
-      ${g.items.map((e, j)=>{
-        const pb = personalBest(e.id);
-        const isFirst = j===0;
-        const isLast = j===g.items.length-1;
-        return `
-        <div class="lib-row">
-          <div>
-            <div class="name" onclick="openExerciseChart('${e.id}')">${e.name}</div>
-            <div class="best">${pb.weight>0? 'Best '+pb.weight+'kg &times; '+pb.reps+' &middot; tap to view trend' : 'No sets logged yet'}</div>
-          </div>
-          <div class="lib-row-actions">
-            <div class="reorder-col">
-              <button class="reorder-btn" onclick="moveExercise('${e.id}',-1)" ${isFirst?'disabled':''}>&#9650;</button>
-              <button class="reorder-btn" onclick="moveExercise('${e.id}',1)" ${isLast?'disabled':''}>&#9660;</button>
-            </div>
-            <button onclick="deleteExercise('${e.id}')">&#10005;</button>
-          </div>
-        </div>`;
-      }).join('')}
-    `).join('')}
+    <button class="add-set-btn" style="width:100%; margin:0 0 12px;" onclick="openNewExerciseOnly()">+ New Exercise</button>
+    <input type="text" id="exercises-search" placeholder="Search exercises..." class="cat-select" style="margin-bottom:14px;" oninput="filterExercisesList()" value="${exercisesSearchQuery.replace(/"/g,'&quot;')}">
+    <div id="exercises-list-container"></div>
   `;
+  filterExercisesList();
+}
+function filterExercisesList(){
+  const input = document.getElementById('exercises-search');
+  exercisesSearchQuery = input ? input.value : exercisesSearchQuery;
+  const container = document.getElementById('exercises-list-container');
+  if(!container) return;
+  const q = exercisesSearchQuery.trim().toLowerCase();
+  const filtered = q ? db.exercises.filter(e=>e.name.toLowerCase().includes(q)) : db.exercises;
+  const groups = groupExercisesByCategory(filtered);
+  if(groups.length===0){
+    container.innerHTML = `<p style="color:var(--text-faint); font-size:13px; margin-top:4px;">No exercises match "${exercisesSearchQuery.replace(/</g,'&lt;')}".</p>`;
+    return;
+  }
+  container.innerHTML = groups.map(g=>`
+    <div class="cat-group-header">${g.cat}</div>
+    ${g.items.map((e, j)=>{
+      const pb = personalBest(e.id);
+      const isFirst = j===0;
+      const isLast = j===g.items.length-1;
+      return `
+      <div class="lib-row">
+        <div>
+          <div class="name" onclick="openExerciseChart('${e.id}')">${e.name}</div>
+          <div class="best">${pb.weight>0? 'Best '+pb.weight+'kg &times; '+pb.reps+' &middot; tap to view trend' : 'No sets logged yet'}</div>
+        </div>
+        <div class="lib-row-actions">
+          <div class="reorder-col">
+            <button class="reorder-btn" onclick="moveExercise('${e.id}',-1)" ${isFirst?'disabled':''}>&#9650;</button>
+            <button class="reorder-btn" onclick="moveExercise('${e.id}',1)" ${isLast?'disabled':''}>&#9660;</button>
+          </div>
+          <button onclick="deleteExercise('${e.id}')">&#10005;</button>
+        </div>
+      </div>`;
+    }).join('')}
+  `).join('');
 }
 function moveExercise(id, direction){
   const ex = db.exercises.find(e=>e.id===id);
@@ -1430,7 +1574,7 @@ function moveExercise(id, direction){
   const tmp = db.exercises[i1];
   db.exercises[i1] = db.exercises[i2];
   db.exercises[i2] = tmp;
-  save(); renderExercises();
+  save(); filterExercisesList();
 }
 function openNewExerciseOnly(){
   const modal = document.getElementById('modal-body');
@@ -1459,7 +1603,7 @@ function createLibExercise(){
 }
 function deleteExercise(id){
   db.exercises = db.exercises.filter(e=>e.id!==id);
-  save(); renderExercises();
+  save(); filterExercisesList();
 }
 
 /* ---------------- Routines / Templates view ---------------- */
@@ -1672,6 +1816,7 @@ document.getElementById('modal-back').addEventListener('click', (e)=>{
 window.addEventListener('resize', positionFab);
 
 /* ---------------- Init ---------------- */
+document.body.classList.toggle('light-theme', db.settings.theme==='light');
 setTab('log');
 positionFab();
 
